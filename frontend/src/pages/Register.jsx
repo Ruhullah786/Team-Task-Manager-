@@ -14,7 +14,7 @@ const Register = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await axios.post('http://localhost:5001/api/auth/register', { name, email, password, role });
+      await axios.post('/api/auth/register', { name, email, password, role });
       navigate('/login');
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed');

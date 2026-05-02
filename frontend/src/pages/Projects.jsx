@@ -21,7 +21,7 @@ const Projects = () => {
 
   const fetchUsers = async () => {
     try {
-      const res = await axios.get('http://localhost:5001/api/users');
+      const res = await axios.get('/api/users');
       setUsers(res.data);
     } catch (err) {
       console.error(err);
@@ -30,7 +30,7 @@ const Projects = () => {
 
   const fetchProjects = async () => {
     try {
-      const res = await axios.get('http://localhost:5001/api/projects');
+      const res = await axios.get('/api/projects');
       setProjects(res.data);
     } catch (err) {
       console.error(err);
@@ -40,7 +40,7 @@ const Projects = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await axios.post('http://localhost:5001/api/projects', { name, description, memberIds: selectedMembers });
+      await axios.post('/api/projects', { name, description, memberIds: selectedMembers });
       setShowModal(false);
       setName('');
       setDescription('');

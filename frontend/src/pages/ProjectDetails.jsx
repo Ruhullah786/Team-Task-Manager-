@@ -17,7 +17,7 @@ const ProjectDetails = () => {
 
   const fetchProjectDetails = async () => {
     try {
-      const res = await axios.get(`http://localhost:5001/api/projects/${id}`);
+      const res = await axios.get(`/api/projects/${id}`);
       setProject(res.data);
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to load project details');

@@ -21,24 +21,24 @@ const Tasks = () => {
   }, [user]);
 
   const fetchTasks = async () => {
-    const res = await axios.get('http://localhost:5001/api/tasks');
+    const res = await axios.get('/api/tasks');
     setTasks(res.data);
   };
 
   const fetchProjects = async () => {
-    const res = await axios.get('http://localhost:5001/api/projects');
+    const res = await axios.get('/api/projects');
     setProjects(res.data);
   };
 
   const fetchUsers = async () => {
-    const res = await axios.get('http://localhost:5001/api/users');
+    const res = await axios.get('/api/users');
     setUsers(res.data);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await axios.post('http://localhost:5001/api/tasks', formData);
+      await axios.post('/api/tasks', formData);
       setShowModal(false);
       setFormData({ title: '', description: '', due_date: '', project_id: '', assigned_to: '' });
       fetchTasks();
@@ -49,7 +49,7 @@ const Tasks = () => {
 
   const updateStatus = async (taskId, newStatus) => {
     try {
-      await axios.put(`http://localhost:5001/api/tasks/${taskId}`, { status: newStatus });
+      await axios.put(`/api/tasks/${taskId}`, { status: newStatus });
       fetchTasks();
     } catch (err) {
       console.error(err);

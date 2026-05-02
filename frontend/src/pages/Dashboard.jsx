@@ -12,7 +12,7 @@ const Dashboard = () => {
 
   const fetchTasks = async () => {
     try {
-      const res = await axios.get('http://localhost:5001/api/tasks');
+      const res = await axios.get('/api/tasks');
       setTasks(res.data);
     } catch (err) {
       console.error(err);
