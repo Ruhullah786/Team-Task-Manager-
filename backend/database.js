@@ -1,6 +1,12 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
+require("dotenv").config();
+
+mongoose.connect(process.env.MONGO_URI)
+.then(() => console.log("MongoDB Connected "))
+.catch(err => console.log("Mongo Error ", err));
+
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, required: true, unique: true },
@@ -44,12 +50,13 @@ const Task = mongoose.model('Task', taskSchema);
 
 async function initDb() {
   try {
-    const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/team_task_manager';
+    const mongoUri = process.env.MONGO_URI ;
     await mongoose.connect(mongoUri);
     console.log('Connected to MongoDB');
 
     // Create default admin if not exists
     const admin = await User.findOne({ email: 'admin@example.com' });
+    console.log("req come")
     if (!admin) {
       const hashedPassword = await bcrypt.hash('admin123', 10);
       await User.create({

@@ -11,7 +11,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const JWT_SECRET = process.env.JWT_SECRET || 'secret123';
+const JWT_SECRET = process.env.JWT_SECRET ;
 
 // Middleware to verify JWT
 const auth = (req, res, next) => {
@@ -34,8 +34,10 @@ const isAdmin = (req, res, next) => {
 // --- Auth Routes ---
 app.post('/api/auth/register', async (req, res) => {
   const { name, email, password, role } = req.body;
+  console.log("name,email,password,role",name, email, password, role)
   try {
     const existing = await User.findOne({ email });
+    console.log("existing",existing)
     if (existing) return res.status(400).json({ error: 'Email already exists' });
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -45,6 +47,7 @@ app.post('/api/auth/register', async (req, res) => {
       password: hashedPassword,
       role: role || 'Member'
     });
+    console.log("user",user)
     const result = await user.save();
     res.status(201).json({ message: 'User created successfully', id: result._id });
   } catch (err) {
@@ -258,7 +261,7 @@ app.delete('/api/tasks/:id', auth, isAdmin, async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 5001;
+const PORT = process.env.PORT ;
 
 initDb().then(() => {
   app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
