@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 
 const Tasks = () => {
@@ -56,13 +56,25 @@ const Tasks = () => {
     }
   };
 
+  const deleteTask = async (taskId) => {
+    if (!window.confirm('Are you sure you want to delete this task?')) return;
+    try {
+      await axios.delete(`/api/tasks/${taskId}`);
+      fetchTasks();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   return (
     <div>
       <div className="header">
         <h1>Tasks</h1>
-        <button className="btn-primary" onClick={() => setShowModal(true)}>
-          <Plus size={20} /> New Task
-        </button>
+        {user?.role === 'Admin' && (
+          <button className="btn-primary" onClick={() => setShowModal(true)}>
+            <Plus size={20} /> New Task
+          </button>
+        )}
       </div>
 
       <div className="glass-panel" style={{ padding: '1.5rem' }}>
@@ -93,7 +105,7 @@ const Tasks = () => {
                       {task.status}
                     </span>
                   </td>
-                  <td>
+                  <td style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                     <select 
                       className="input-field" 
                       style={{ padding: '0.25rem 0.5rem', fontSize: '0.875rem' }}
@@ -103,7 +115,18 @@ const Tasks = () => {
                       <option value="Pending">Pending</option>
                       <option value="In Progress">In Progress</option>
                       <option value="Completed">Completed</option>
+                      <option value="On Hold">On Hold</option>
                     </select>
+                    {user?.role === 'Admin' && (
+                      <button 
+                        className="btn-danger" 
+                        style={{ padding: '0.25rem 0.5rem', background: 'transparent', color: 'var(--danger-color)', border: '1px solid var(--danger-color)' }}
+                        onClick={() => deleteTask(task.id)}
+                        title="Delete Task"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

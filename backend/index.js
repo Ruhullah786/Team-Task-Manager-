@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { getDb, initDb } = require('./database');
+const { User, Project, Task, initDb } = require('./database');
 const dotenv = require('dotenv');
 
 dotenv.config();
@@ -35,16 +35,18 @@ const isAdmin = (req, res, next) => {
 app.post('/api/auth/register', async (req, res) => {
   const { name, email, password, role } = req.body;
   try {
-    const db = await getDb();
-    const existing = await db.get('SELECT * FROM users WHERE email = ?', [email]);
+    const existing = await User.findOne({ email });
     if (existing) return res.status(400).json({ error: 'Email already exists' });
-    
+
     const hashedPassword = await bcrypt.hash(password, 10);
-    const result = await db.run(
-      'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)',
-      [name, email, hashedPassword, role || 'Member']
-    );
-    res.status(201).json({ message: 'User created successfully', id: result.lastID });
+    const user = new User({
+      name,
+      email,
+      password: hashedPassword,
+      role: role || 'Member'
+    });
+    const result = await user.save();
+    res.status(201).json({ message: 'User created successfully', id: result._id });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -53,15 +55,14 @@ app.post('/api/auth/register', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body;
   try {
-    const db = await getDb();
-    const user = await db.get('SELECT * FROM users WHERE email = ?', [email]);
+    const user = await User.findOne({ email });
     if (!user) return res.status(400).json({ error: 'Invalid email or password' });
-    
+
     const validPass = await bcrypt.compare(password, user.password);
     if (!validPass) return res.status(400).json({ error: 'Invalid email or password' });
-    
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '1d' });
-    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+
+    const token = jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, { expiresIn: '1d' });
+    res.json({ token, user: { id: user._id, name: user.name, email: user.email, role: user.role } });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -70,8 +71,7 @@ app.post('/api/auth/login', async (req, res) => {
 // --- Users Routes ---
 app.get('/api/users', auth, async (req, res) => {
   try {
-    const db = await getDb();
-    const users = await db.all('SELECT id, name, email, role FROM users');
+    const users = await User.find({}, 'name email role');
     res.json(users);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -81,14 +81,21 @@ app.get('/api/users', auth, async (req, res) => {
 // --- Project Routes ---
 app.get('/api/projects', auth, async (req, res) => {
   try {
-    const db = await getDb();
-    let projects = await db.all(`
-      SELECT p.*, COUNT(t.id) as task_count 
-      FROM projects p 
-      LEFT JOIN tasks t ON p.id = t.project_id 
-      GROUP BY p.id
-    `);
-    res.json(projects);
+    const projects = await Project.find().lean();
+
+    // Get task counts for each project
+    const projectsWithTaskCount = await Promise.all(projects.map(async (p) => {
+      const task_count = await Task.countDocuments({ project_id: p._id });
+      return {
+        ...p,
+        id: p._id.toString(),
+        _id: undefined,
+        __v: undefined,
+        task_count
+      };
+    }));
+
+    res.json(projectsWithTaskCount);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -97,22 +104,21 @@ app.get('/api/projects', auth, async (req, res) => {
 app.post('/api/projects', auth, isAdmin, async (req, res) => {
   const { name, description, memberIds } = req.body;
   try {
-    const db = await getDb();
-    const result = await db.run(
-      'INSERT INTO projects (name, description, created_by) VALUES (?, ?, ?)',
-      [name, description, req.user.id]
-    );
-    const projectId = result.lastID;
-    
-    if (memberIds && memberIds.length > 0) {
-      for (let userId of memberIds) {
-        await db.run('INSERT INTO project_members (project_id, user_id) VALUES (?, ?)', [projectId, userId]);
-      }
+    const members = memberIds || [];
+    // Ensure admin is in members list
+    if (!members.includes(req.user.id)) {
+      members.push(req.user.id);
     }
-    // Also add admin as a member
-    await db.run('INSERT OR IGNORE INTO project_members (project_id, user_id) VALUES (?, ?)', [projectId, req.user.id]);
-    
-    res.status(201).json({ id: projectId, name, description });
+
+    const project = new Project({
+      name,
+      description,
+      created_by: req.user.id,
+      members
+    });
+    const result = await project.save();
+
+    res.status(201).json({ id: result._id, name, description });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -120,19 +126,33 @@ app.post('/api/projects', auth, isAdmin, async (req, res) => {
 
 app.get('/api/projects/:id', auth, async (req, res) => {
   try {
-    const db = await getDb();
-    const project = await db.get('SELECT * FROM projects WHERE id = ?', [req.params.id]);
+    const project = await Project.findById(req.params.id)
+      .populate('members', 'name email role')
+      .lean();
+
     if (!project) return res.status(404).json({ error: 'Project not found' });
-    
-    const members = await db.all(`
-      SELECT u.id, u.name, u.email, u.role 
-      FROM users u JOIN project_members pm ON u.id = pm.user_id 
-      WHERE pm.project_id = ?
-    `, [project.id]);
-    
-    const tasks = await db.all('SELECT * FROM tasks WHERE project_id = ?', [project.id]);
-    
-    res.json({ ...project, members, tasks });
+
+    project.id = project._id.toString();
+    delete project._id;
+    delete project.__v;
+
+    if (project.members) {
+      project.members = project.members.map(m => ({
+        ...m,
+        id: m._id.toString(),
+        _id: undefined
+      }));
+    }
+
+    const tasks = await Task.find({ project_id: req.params.id }).lean();
+    const mappedTasks = tasks.map(t => ({
+      ...t,
+      id: t._id.toString(),
+      _id: undefined,
+      __v: undefined
+    }));
+
+    res.json({ ...project, members: project.members, tasks: mappedTasks });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -141,42 +161,60 @@ app.get('/api/projects/:id', auth, async (req, res) => {
 // --- Task Routes ---
 app.get('/api/tasks', auth, async (req, res) => {
   try {
-    const db = await getDb();
-    let tasks;
+    let tasksQuery;
+
     if (req.user.role === 'Admin') {
-      tasks = await db.all(`
-        SELECT t.*, p.name as project_name, u.name as assignee_name 
-        FROM tasks t 
-        JOIN projects p ON t.project_id = p.id
-        LEFT JOIN users u ON t.assigned_to = u.id
-      `);
+      tasksQuery = Task.find();
     } else {
-      tasks = await db.all(`
-        SELECT t.*, p.name as project_name, u.name as assignee_name 
-        FROM tasks t 
-        JOIN projects p ON t.project_id = p.id
-        LEFT JOIN users u ON t.assigned_to = u.id
-        WHERE t.assigned_to = ? OR t.project_id IN (SELECT project_id FROM project_members WHERE user_id = ?)
-      `, [req.user.id, req.user.id]);
+      tasksQuery = Task.find({ assigned_to: req.user.id });
     }
-    res.json(tasks);
+
+    const tasks = await tasksQuery
+      .populate('project_id', 'name')
+      .populate('assigned_to', 'name')
+      .lean();
+
+    const mappedTasks = tasks.map(t => ({
+      ...t,
+      id: t._id.toString(),
+      _id: undefined,
+      __v: undefined,
+      project_name: t.project_id?.name,
+      project_id: t.project_id?._id?.toString() || t.project_id,
+      assignee_name: t.assigned_to?.name,
+      assigned_to: t.assigned_to?._id?.toString() || t.assigned_to
+    }));
+
+    res.json(mappedTasks);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/tasks', auth, async (req, res) => {
+app.post('/api/tasks', auth, isAdmin, async (req, res) => {
   const { title, description, due_date, project_id, assigned_to } = req.body;
   try {
-    const db = await getDb();
-    
     const finalAssignee = req.user.role === 'Admin' ? (assigned_to || null) : req.user.id;
-    
-    const result = await db.run(
-      'INSERT INTO tasks (title, description, status, due_date, project_id, assigned_to) VALUES (?, ?, ?, ?, ?, ?)',
-      [title, description, 'Pending', due_date, project_id, finalAssignee]
-    );
-    res.status(201).json({ id: result.lastID, title, description, status: 'Pending', due_date, project_id, assigned_to: finalAssignee });
+
+    const task = new Task({
+      title,
+      description,
+      status: 'Pending',
+      due_date,
+      project_id,
+      assigned_to: finalAssignee
+    });
+
+    const result = await task.save();
+    res.status(201).json({
+      id: result._id,
+      title,
+      description,
+      status: 'Pending',
+      due_date,
+      project_id,
+      assigned_to: finalAssignee
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -185,20 +223,36 @@ app.post('/api/tasks', auth, async (req, res) => {
 app.put('/api/tasks/:id', auth, async (req, res) => {
   const { title, description, status, due_date, assigned_to } = req.body;
   try {
-    const db = await getDb();
-    const task = await db.get('SELECT * FROM tasks WHERE id = ?', [req.params.id]);
+    const task = await Task.findById(req.params.id);
     if (!task) return res.status(404).json({ error: 'Task not found' });
-    
+
     if (req.user.role !== 'Admin') {
-      const isMember = await db.get('SELECT * FROM project_members WHERE project_id = ? AND user_id = ?', [task.project_id, req.user.id]);
-      if (!isMember) return res.status(403).json({ error: 'Access denied' });
+      // Members can only update their assigned tasks' status
+      if (task.assigned_to.toString() !== req.user.id) {
+        return res.status(403).json({ error: 'Access denied. You can only update tasks assigned to you.' });
+      }
+      if (status !== undefined) task.status = status;
+    } else {
+      // Admin can update anything
+      if (title !== undefined) task.title = title;
+      if (description !== undefined) task.description = description;
+      if (status !== undefined) task.status = status;
+      if (due_date !== undefined) task.due_date = due_date;
+      if (assigned_to !== undefined) task.assigned_to = assigned_to;
     }
-    
-    await db.run(
-      'UPDATE tasks SET title = ?, description = ?, status = ?, due_date = ?, assigned_to = ? WHERE id = ?',
-      [title || task.title, description || task.description, status || task.status, due_date || task.due_date, assigned_to !== undefined ? assigned_to : task.assigned_to, req.params.id]
-    );
+
+    await task.save();
     res.json({ message: 'Task updated successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/tasks/:id', auth, isAdmin, async (req, res) => {
+  try {
+    const task = await Task.findByIdAndDelete(req.params.id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
+    res.json({ message: 'Task deleted successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
