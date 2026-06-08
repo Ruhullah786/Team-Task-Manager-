@@ -1,22 +1,22 @@
-# 🚀 Team Task Manager
+#  Team Task Manager
 
 A full-stack task management web application where teams can manage projects, assign tasks, and track progress efficiently.
 
 ---
 
-## 📌 Features
+##  Features
 
-* 👤 User Authentication (Register & Login)
-* 🧑‍💼 Role-based access (Admin / Member)
-* 📁 Project Management
-* ✅ Task Creation & Assignment
-* 📊 Dashboard with stats
-* 🔐 Secure password hashing using bcrypt
-* 🌐 REST API integration
+*  User Authentication (Register & Login)
+*  Role-based access (Admin / Member)
+*  Project Management
+*  Task Creation & Assignment
+*  Dashboard with stats
+*  Secure password hashing using bcrypt
+*  REST API integration
 
 ---
 
-## 🛠️ Tech Stack
+##  Tech Stack
 
 ### Frontend:
 
@@ -33,7 +33,7 @@ A full-stack task management web application where teams can manage projects, as
 
 ---
 
-## 📂 Project Structure
+##  Project Structure
 
 ```
 Team-Task-Manager/
@@ -46,9 +46,9 @@ Team-Task-Manager/
 
 ---
 
-## ⚙️ Installation & Setup
+##  Installation & Setup
 
-### 1️⃣ Clone the repository
+###  Clone the repository
 
 ```
 git clone https://github.com/your-username/Team-Task-Manager.git
@@ -57,7 +57,7 @@ cd Team-Task-Manager
 
 ---
 
-### 2️⃣ Setup Backend
+### 2️ Setup Backend
 
 ```
 cd backend
@@ -79,7 +79,7 @@ npm start
 
 ---
 
-### 3️⃣ Setup Frontend
+### 3️ Setup Frontend
 
 ```
 cd frontend
@@ -89,7 +89,7 @@ npm run dev
 
 ---
 
-## 🌍 Deployment
+##  Deployment
 
 * Frontend: Vercel
 * Backend: Render / Railway
@@ -97,26 +97,26 @@ npm run dev
 
 ---
 
-## 🔗 Live Demo
+##  Live Demo
 
-👉 Frontend: https://your-frontend-url
-👉 Backend API: https://your-backend-url
+ Frontend: https://your-frontend-url
+ Backend API: https://your-backend-url
 
 ---
 
-## 🤝 Contributing
+##  Contributing
 
 Pull requests are welcome. For major changes, please open an issue first.
 
 ---
 
-## 📄 License
+##  License
 
 This project is open-source and available under the MIT License.
 
 ---
 
-## 🙋‍♂️ Author
+##  Author
 
 **Rahul Ansari**
 
